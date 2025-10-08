@@ -1,0 +1,241 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Create Travel Plan</title>
+  <style>
+    :root {
+      --primary: #000;
+      --secondary: #ff6b00;
+      --text: #fff;
+      --muted: rgba(255,255,255,0.7);
+    }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--primary);
+      color: var(--text);
+      padding: 30px;
+    }
+    .card {
+      background: #111;
+      padding: 20px;
+      border-radius: 12px;
+      max-width: 950px;
+      margin: 0 auto;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.5);
+    }
+    .row { display:flex; gap:16px; flex-wrap:wrap }
+    label { font-size:14px; color:var(--muted) }
+    input, select {
+      padding:10px; border:1px solid #333; border-radius:6px;
+      width:100%; box-sizing:border-box; background:#222; color:var(--text);
+    }
+    button {
+      background: var(--secondary);
+      color: var(--text);
+      padding: 10px 18px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .results { margin-top: 30px }
+
+    /* Flights */
+    .flight-card {
+      background:#1a1a1a;
+      border:1px solid #333;
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 18px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      transition: transform 0.2s ease;
+    }
+    .flight-card:hover { transform: translateY(-4px); }
+    .flight-info { display:flex; align-items:center; gap:20px }
+    .airline-logo {
+      width:60px; height:60px; object-fit:contain;
+      background:#fff; border-radius:12px; padding:6px;
+    }
+    .flight-route { display:flex; flex-direction:column; gap:6px }
+    .flight-codes {
+      font-size:1.4em; font-weight:bold; color:var(--text);
+    }
+    .flight-time {
+      font-size:1em; color:var(--secondary); font-weight:500;
+    }
+    .flight-details {
+      font-size:0.9em; color:var(--text); font-style:italic;
+    }
+    .flight-names {
+      font-size:0.85em; color:var(--muted);
+      max-width:500px; line-height:1.3em;
+    }
+    .flight-price {
+      font-weight:bold; color: var(--secondary);
+      font-size:1.4em; white-space:nowrap;
+    }
+
+    /* Places */
+    .places-grid {
+      display:grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap:20px; margin-top:20px;
+    }
+    .place-card {
+      background:#1a1a1a; border:1px solid #333;
+      border-radius:12px; overflow:hidden; cursor:pointer;
+      transition: transform 0.3s ease;
+    }
+    .place-card:hover { transform: translateY(-6px); }
+    .place-image {
+      width:100%; height:160px; object-fit:cover;
+    }
+    .place-content { padding:12px }
+    .place-title { font-size:1.05em; margin-bottom:6px; color:var(--text) }
+    .place-rating { font-size:0.9em; color:var(--secondary); margin-bottom:4px }
+    .place-location { font-size:0.85em; color:var(--muted) }
+
+    /* Error box */
+    .error-box {
+      background: rgba(255,0,0,0.1);
+      border: 1px solid rgba(255,0,0,0.3);
+      color: #ff6b6b;
+      padding: 16px 20px;
+      border-radius: 12px;
+      font-weight: 500;
+      margin: 20px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Create Travel Plan</h2>
+    <form id="planForm" autocomplete="off">
+      <div class="row">
+        <div class="col"><label>Origin</label><input name="origin" placeholder="e.g. IND" /></div>
+        <div class="col"><label>Destination</label><input name="destination" placeholder="e.g. AUS" required /></div>
+        <div class="col"><label>Departure Date</label><input type="date" name="start_date" /></div>
+        <div class="col"><label>Return Date</label><input type="date" name="end_date" /></div>
+      </div>
+      <div style="height:12px"></div>
+      <div class="row">
+        <div class="col"><label>Travelers</label><input name="travelers" type="number" min="1" value="1" /></div>
+        <div class="col"><label>Class</label>
+          <select name="travel_class">
+            <option value="economy">Economy</option><option value="business">Business</option><option value="first">First</option>
+          </select>
+        </div>
+        <div class="col"><label>Interests</label><input name="interests" placeholder="museums,food,outdoors" /></div>
+        <div class="col"><label>Budget Level</label>
+          <select name="budget_level">
+            <option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option>
+          </select>
+        </div>
+      </div>
+      <div style="height:16px"></div>
+      <button type="submit">Create Travel Plan</button>
+    </form>
+
+    <div class="results" id="results"></div>
+  </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const form = document.getElementById('planForm');
+  const results = document.getElementById('results');
+
+  const esc = (str) => String(str || '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    results.innerHTML = `<div style="text-align:center;padding:20px">⏳ Generating...</div>`;
+    const btn = form.querySelector('button'); btn.disabled = true;
+
+    try {
+      const fd = new FormData(form);
+      const payload = {
+        origin: fd.get('origin') || undefined,
+        destination: fd.get('destination'),
+        start_date: fd.get('start_date') || undefined,
+        end_date: fd.get('end_date') || undefined,
+        travelers: Number(fd.get('travelers')) || 1,
+        travel_class: fd.get('travel_class'),
+        interests: fd.get('interests') ? fd.get('interests').split(',').map(s => s.trim()) : undefined,
+        budget_level: fd.get('budget_level') || 'medium'
+      };
+
+      const res = await fetch('/ai', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+
+      renderResult(data);
+    } catch (err) {
+      console.error(err);
+      results.innerHTML = `<div class="error-box">⚠️ ${esc(err.message || 'Unexpected error')}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = 'Create Travel Plan';
+    }
+  });
+
+  function renderResult(data) {
+    if (!data || (!data.flights?.length && !data.places?.length)) {
+      results.innerHTML = `<div class="error-box">⚠️ No travel options found</div>`;
+      return;
+    }
+
+    let html = '';
+
+    // Flights section
+    if (data.flights?.length) {
+      html += `<h3>✈️ Flights</h3>`;
+      data.flights.forEach(f => {
+        html += `
+          <div class="flight-card">
+            <div class="flight-info">
+              <img src="${esc(f.airline_logo)}" class="airline-logo" alt="airline">
+              <div class="flight-route">
+                <div class="flight-codes">${esc(f.departure_airport?.id)} → ${esc(f.arrival_airport?.id)}</div>
+                <div class="flight-time">${esc(f.departure_airport?.time)} → ${esc(f.arrival_airport?.time)}</div>
+                <div class="flight-details">${esc(f.flight_number)} • ${esc(f.travel_class)}</div>
+                <div class="flight-names">${esc(f.departure_airport?.name)} → ${esc(f.arrival_airport?.name)}</div>
+              </div>
+            </div>
+            <div class="flight-price">₹${Number(f.price).toLocaleString()}</div>
+          </div>
+        `;
+      });
+    }
+
+    // Places section
+    if (data.places?.length) {
+      html += `<h3 style="margin-top:30px">🌟 Top Attractions</h3><div class="places-grid">`;
+      data.places.forEach(p => {
+        html += `
+          <div class="place-card" onclick="window.open('${esc(p.link)}','_blank')">
+            <img src="${esc(p.thumbnail)}" class="place-image" alt="${esc(p.title)}">
+            <div class="place-content">
+              <div class="place-title">${esc(p.title)}</div>
+              <div class="place-rating">⭐ ${p.rating.toFixed(1)} (${p.reviews} reviews)</div>
+              <div class="place-location">📍 ${esc(p.location)}</div>
+            </div>
+          </div>
+        `;
+      });
+      html += `</div>`;
+    }
+
+    results.innerHTML = html;
+  }
+});
+</script>
+</body>
+</html>

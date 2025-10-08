@@ -1,0 +1,21 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@google/genai": "^1.21.0",
+    "dotenv": "^17.2.2",
+    "ejs": "^3.1.9",
+    "express": "^5.1.0",
+    "groq-sdk": "^0.33.0",
+    "serpapi": "^2.2.1"
+  }
+}
